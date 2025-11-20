@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "358482003664",
+    "project_id": "elevest-mobile",
+    "storage_bucket": "elevest-mobile.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:358482003664:android:d9ee7d3f85d1895fc780d5",
+        "android_client_info": {
+          "package_name": "com.elevest.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAUnFtarF2pfGmux0U9G3HoP5sosOsFY8I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
