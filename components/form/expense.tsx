@@ -1,7 +1,9 @@
+import { useGetData } from "@/hooks/use-data";
 import { Expense, Investment } from "@/types";
+import { getCategories } from "@/util/firestore";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { Alert, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { DateTimePickerComponent } from "../ui/date-time-picker";
 import { SelectDropdown } from "../ui/select-dropdown";
 
@@ -12,15 +14,25 @@ interface ExpenseFormData {
     category: string;
 }
 
-export const ExpenseForm = ({ expense }: { expense?: Expense }) => {
+const categorCacheKey = 'categories';
+
+export const ExpenseForm = ({ expense, onSubmit }: { expense?: Expense, onSubmit: (data: ExpenseFormData) => void }) => {
     const [isFocused, setIsFocused] = useState({
         amount: false,
         notes: false,
         date: false,
         category: false,
     });
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    const { control, handleSubmit, formState: { errors } } = useForm<ExpenseFormData>({
+    
+    const [categoryOptions, setcategoryOptions] = useState<{ label: string, value: string }[]>([])
+    const { data: categories } = useGetData(() => getCategories(), {
+        onSuccess: (data) => {
+            const list = data.map((category) => ({ label: category.name, value: category.name }));
+            setcategoryOptions(list);
+        },
+        cacheKey: categorCacheKey,
+    })
+    const { control, handleSubmit, formState: { errors, isSubmitting } } = useForm<ExpenseFormData>({
         defaultValues: {
             amount: expense?.amount || 0,
             notes: expense?.notes || "",
@@ -29,17 +41,6 @@ export const ExpenseForm = ({ expense }: { expense?: Expense }) => {
         }
     });
 
-    const onSubmit = async (data: ExpenseFormData) => {
-        try {
-            // Simulate API call
-            await new Promise((resolve) => setTimeout(resolve, 1000));
-            console.log("Login data:", data);
-            // Handle login logic here
-            Alert.alert("Success", "Expense saved successfully");
-        } catch (error) {
-            console.error("Login error:", error);
-        }
-    }
 
     return (
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"}
@@ -54,33 +55,21 @@ export const ExpenseForm = ({ expense }: { expense?: Expense }) => {
                         rules={{
                             required: "Category is required",
                             validate: {
-                                isNumber: (value) => {
-                                    const numValue = typeof value === "string" ? parseFloat(value) : value;
-                                    if (isNaN(numValue)) {
-                                        return "Amount must be a valid number";
+                                isRequired: (value) => {
+                                    if (!value) {
+                                        return "Category is required";
                                     }
                                     return true;
                                 },
-                                isPositive: (value) => {
-                                    const numValue = typeof value === "string" ? parseFloat(value) : value;
-                                    if (numValue <= 0) {
-                                        return "Amount must be greater than 0";
+                                isNotEmpty: (value) => {
+                                    if (value.trim().length === 0) {
+                                        return "Category cannot be only spaces";
                                     }
                                     return true;
                                 },
-                                maxValue: (value) => {
-                                    const numValue = typeof value === "string" ? parseFloat(value) : value;
-                                    if (numValue > 1000000) {
-                                        return "Amount cannot exceed $1,000,000";
-                                    }
-                                    return true;
-                                },
-                                decimalPlaces: (value) => {
-                                    const numValue = typeof value === "string" ? parseFloat(value) : value;
-                                    const strValue = String(value);
-                                    const decimalParts = strValue.split(".");
-                                    if (decimalParts.length > 1 && decimalParts[1].length > 2) {
-                                        return "Amount can have at most 2 decimal places";
+                                isString: (value) => {
+                                    if (typeof value !== "string") {
+                                        return "Category must be a string";
                                     }
                                     return true;
                                 },
@@ -89,13 +78,7 @@ export const ExpenseForm = ({ expense }: { expense?: Expense }) => {
                         render={({ field }) => (
 
                             <SelectDropdown
-                                options={[
-                                    { label: "Food", value: "Food" },
-                                    { label: "Transport", value: "Transport" },
-                                    { label: "Shopping", value: "Shopping" },
-                                    { label: "Entertainment", value: "Entertainment" },
-                                    { label: "Other", value: "Other" },
-                                ]}
+                                options={categoryOptions}
                                 value={field.value}
                                 onChange={field.onChange}
                                 searchable={true}
@@ -223,13 +206,10 @@ export const ExpenseForm = ({ expense }: { expense?: Expense }) => {
                                 placeholder="Select date and time"
                                 error={errors.date?.message}
                                 showIcon={true}
-                                minimumDate={new Date()}
+                                // minimumDate={new Date()}
                             />
                         )}
                     />
-                    {/* {errors.date && (
-                        <Text style={styles.errorText}>{errors.date.message}</Text>
-                    )} */}
                 </View>
 
                 <View style={styles.inputContainer}>
@@ -267,12 +247,18 @@ export const ExpenseForm = ({ expense }: { expense?: Expense }) => {
                                     editable={true}
                                     multiline={true}
                                     numberOfLines={10}
+                                    placeholder="Enter description"
+                                    onChangeText={(text) => field.onChange(text)}
                                     onFocus={() => setIsFocused((prev) => ({ ...prev, description: true }))}
                                     onBlur={() => setIsFocused((prev) => ({ ...prev, description: false }))}
                                 />
+
                             </View>
                         )}
                     />
+                    {errors.notes && (
+                        <Text style={styles.errorText}>{errors.notes.message}</Text>
+                    )}
                 </View>
 
                 <TouchableOpacity
@@ -383,14 +369,21 @@ interface BudgetFormData {
     period: string;
 }
 
-export const BudgetForm = ({ budget }: { budget?: BudgetFormData }) => {
+export const BudgetForm = ({ budget, onSubmit }: { budget?: BudgetFormData, onSubmit: (data: BudgetFormData) => void }) => {
     const [isFocused, setIsFocused] = useState({
         limit: false,
         period: false,
         category: false,
     });
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    const { control, handleSubmit, formState: { errors } } = useForm<BudgetFormData>({
+    const [categoryOptions, setcategoryOptions] = useState<{ label: string, value: string }[]>([])
+    const { data: categories } = useGetData(() => getCategories(), {
+        onSuccess: (data) => {
+            const list = data.map((category) => ({ label: category.name, value: category.name }));
+            setcategoryOptions(list);
+        },
+        cacheKey: categorCacheKey,
+    })
+    const { control, handleSubmit, formState: { errors, isSubmitting } } = useForm<BudgetFormData>({
         defaultValues: {
             category: budget?.category || "",
             limit: budget?.limit || 0,
@@ -398,17 +391,6 @@ export const BudgetForm = ({ budget }: { budget?: BudgetFormData }) => {
         }
     });
 
-    const onSubmit = async (data: BudgetFormData) => {
-        try {
-            // Simulate API call
-            await new Promise((resolve) => setTimeout(resolve, 1000));
-            console.log("Login data:", data);
-            // Handle login logic here
-            Alert.alert("Success", "Budget saved successfully");
-        } catch (error) {
-            console.error("Budget error:", error);
-        }
-    }
     return (
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"}
             style={styles.container}
@@ -433,13 +415,7 @@ export const BudgetForm = ({ budget }: { budget?: BudgetFormData }) => {
                         render={({ field }) => (
 
                             <SelectDropdown
-                                options={[
-                                    { label: "Food", value: "Food" },
-                                    { label: "Transport", value: "Transport" },
-                                    { label: "Shopping", value: "Shopping" },
-                                    { label: "Entertainment", value: "Entertainment" },
-                                    { label: "Other", value: "Other" },
-                                ]}
+                                options={categoryOptions}
                                 value={field.value}
                                 onChange={field.onChange}
                                 searchable={true}
@@ -575,7 +551,7 @@ interface InvestmentFormData {
     purchaseDate: string;
 }
 
-export const InvestmentForm = ({ investment }: { investment?: Investment }) => {
+export const InvestmentForm = ({ investment, onSubmit }: { investment?: Investment, onSubmit: (data: InvestmentFormData) => void }) => {
     const [isFocused, setIsFocused] = useState({
         name: false,
         type: false,
@@ -594,17 +570,7 @@ export const InvestmentForm = ({ investment }: { investment?: Investment }) => {
         }
     });
 
-    const onSubmit = async (data: InvestmentFormData) => {
-        try {
-            // Simulate API call
-            await new Promise((resolve) => setTimeout(resolve, 1000));
-            console.log("Login data:", data);
-            // Handle login logic here
-            Alert.alert("Success", "Investment saved successfully");
-        } catch (error) {
-            console.error("Investment error:", error);
-        }
-    }
+
     return (
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"}
             style={styles.container}
@@ -720,7 +686,7 @@ export const InvestmentForm = ({ investment }: { investment?: Investment }) => {
                                     field.onChange(formatted);
                                     // set current value to the same as the initial 
                                     // investment amount for new entry
-                                    if(!investment) {
+                                    if (!investment) {
                                         setValue("currentValue", formatted as unknown as number);
                                     }
                                 }}
@@ -733,82 +699,82 @@ export const InvestmentForm = ({ investment }: { investment?: Investment }) => {
                 )}
             </View>
 
-                <View style={styles.inputContainer}>
-                    <Text style={styles.label}>Current Value</Text>
-                    <Controller
-                        control={control}
-                        name="currentValue"
-                        rules={{
-                            required: "Current value is required",
-                            validate: {
-                                isNumber: (value) => {
-                                    const numValue = typeof value === "string" ? parseFloat(value) : value;
-                                    if (isNaN(numValue)) {
-                                        return "Current value must be a valid number";
-                                    }
-                                    return true;
-                                },
-                                isPositive: (value) => {
-                                    const numValue = typeof value === "string" ? parseFloat(value) : value;
-                                    if (numValue <= 0) {
-                                        return "Current value must be greater than 0";
-                                    }
-                                    return true;
-                                },
-                                // maxValue: (value) => {
-                                //     const numValue = typeof value === "string" ? parseFloat(value) : value;
-                                //     if (numValue > 1000000) {
-                                //         return "Current value cannot exceed $1,000,000";
-                                //     }
-                                //     return true;
-                                // },
-                                decimalPlaces: (value) => {
-                                    const numValue = typeof value === "string" ? parseFloat(value) : value;
-                                    const strValue = String(value);
-                                    const decimalParts = strValue.split(".");
-                                    if (decimalParts.length > 1 && decimalParts[1].length > 2) {
-                                        return "Current value can have at most 2 decimal places";
-                                    }
-                                    return true;
-                                },
+            <View style={styles.inputContainer}>
+                <Text style={styles.label}>Current Value</Text>
+                <Controller
+                    control={control}
+                    name="currentValue"
+                    rules={{
+                        required: "Current value is required",
+                        validate: {
+                            isNumber: (value) => {
+                                const numValue = typeof value === "string" ? parseFloat(value) : value;
+                                if (isNaN(numValue)) {
+                                    return "Current value must be a valid number";
+                                }
+                                return true;
                             },
-                        }}
-                        render={({ field }) => (
-                            <View style={[
-                                styles.inputWrapper,
-                                isFocused.currentValue && styles.inputWrapperFocused,
-                                errors.currentValue && styles.inputWrapperError,
-                            ]}>
-                                <TextInput keyboardType="numeric" {...field}
-                                    value={field?.value ? String(field.value) : ''}
-                                    onChangeText={(text) => {
-                                        // Allow only numbers and one decimal point
-                                        const cleaned = text.replace(/[^0-9.]/g, "");
-                                        // Prevent multiple decimal points
-                                        const parts = cleaned.split(".");
-                                        const formatted = parts.length > 2
-                                            ? parts[0] + "." + parts.slice(1).join("")
-                                            : cleaned;
-                                        field.onChange(formatted);
-                                    }}
-                                    style={styles.input} />
-                            </View>
-                        )}
-                    />
-                    {errors.currentValue && (
-                        <Text style={styles.errorText}>{errors.currentValue.message}</Text>
+                            isPositive: (value) => {
+                                const numValue = typeof value === "string" ? parseFloat(value) : value;
+                                if (numValue <= 0) {
+                                    return "Current value must be greater than 0";
+                                }
+                                return true;
+                            },
+                            // maxValue: (value) => {
+                            //     const numValue = typeof value === "string" ? parseFloat(value) : value;
+                            //     if (numValue > 1000000) {
+                            //         return "Current value cannot exceed $1,000,000";
+                            //     }
+                            //     return true;
+                            // },
+                            decimalPlaces: (value) => {
+                                const numValue = typeof value === "string" ? parseFloat(value) : value;
+                                const strValue = String(value);
+                                const decimalParts = strValue.split(".");
+                                if (decimalParts.length > 1 && decimalParts[1].length > 2) {
+                                    return "Current value can have at most 2 decimal places";
+                                }
+                                return true;
+                            },
+                        },
+                    }}
+                    render={({ field }) => (
+                        <View style={[
+                            styles.inputWrapper,
+                            isFocused.currentValue && styles.inputWrapperFocused,
+                            errors.currentValue && styles.inputWrapperError,
+                        ]}>
+                            <TextInput keyboardType="numeric" {...field}
+                                value={field?.value ? String(field.value) : ''}
+                                onChangeText={(text) => {
+                                    // Allow only numbers and one decimal point
+                                    const cleaned = text.replace(/[^0-9.]/g, "");
+                                    // Prevent multiple decimal points
+                                    const parts = cleaned.split(".");
+                                    const formatted = parts.length > 2
+                                        ? parts[0] + "." + parts.slice(1).join("")
+                                        : cleaned;
+                                    field.onChange(formatted);
+                                }}
+                                style={styles.input} />
+                        </View>
                     )}
-                </View>
-                <TouchableOpacity
-                    style={[styles.loginButton, isSubmitting && styles.loginButtonDisabled]}
-                    onPress={handleSubmit(onSubmit)}
-                    disabled={isSubmitting}
-                    activeOpacity={0.8}
-                >
-                    <Text style={styles.loginButtonText}>
-                        {isSubmitting ? "Saving..." : "Save"}
-                    </Text>
-                </TouchableOpacity>
+                />
+                {errors.currentValue && (
+                    <Text style={styles.errorText}>{errors.currentValue.message}</Text>
+                )}
+            </View>
+            <TouchableOpacity
+                style={[styles.loginButton, isSubmitting && styles.loginButtonDisabled]}
+                onPress={handleSubmit(onSubmit)}
+                disabled={isSubmitting}
+                activeOpacity={0.8}
+            >
+                <Text style={styles.loginButtonText}>
+                    {isSubmitting ? "Saving..." : "Save"}
+                </Text>
+            </TouchableOpacity>
         </KeyboardAvoidingView>
     )
 }

@@ -1,12 +1,13 @@
 import { useColorScheme } from "@/hooks/use-color-scheme";
+import { useAuthStore } from "@/store";
+import { getCurrentUser } from "@/util/auth";
+import { firebaseAuth } from "@/util/firebase";
+import { onAuthStateChanged } from "@react-native-firebase/auth";
 import { DarkTheme, DefaultTheme, ThemeProvider } from "@react-navigation/native";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { firebaseAuth } from "@/util/firebase";
-import { getCurrentUser } from "@/util/auth";
-import { useAuthStore } from "@/store";
 
 export const unstable_settings = {
   anchor: '(auth)/login',
@@ -21,7 +22,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     // Listen for authentication state changes
-    const unsubscribe = firebaseAuth.onAuthStateChanged((firebaseUser) => {
+    const unsubscribe = onAuthStateChanged(firebaseAuth, (firebaseUser) => {
       if (firebaseUser) {
         const user = getCurrentUser();
         if (user) {
@@ -59,6 +60,7 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }}/>
           <Stack.Screen name="(auth)/login" options={{ headerShown: false }} />
           <Stack.Screen name="(auth)/signup" options={{ headerShown: false }} />
+          <Stack.Screen name="(auth)/forgot-password" options={{ headerShown: false }} />
         </Stack>
         <StatusBar style="auto" />
       </ThemeProvider>

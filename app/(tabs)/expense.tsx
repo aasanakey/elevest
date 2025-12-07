@@ -1,150 +1,106 @@
 import { ExpenseForm } from '@/components/form/expense';
 import { BottomSheetModal } from '@/components/ui/dailog-modal';
 import { ExpenseItemCard } from '@/components/ui/home-cards';
-import { Expense } from '@/types';
+import { invalidateCache, useGetData } from '@/hooks/use-data';
+import { useAuthStore } from '@/store';
+import { Expense, Transaction } from '@/types';
+import { createTransaction, deleteTransaction, getTransactions, updateTransaction } from '@/util/firestore';
 import { MaterialIcons } from "@expo/vector-icons";
 import { useState } from 'react';
-import { Alert, FlatList, ListRenderItemInfo, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Alert, FlatList, ListRenderItemInfo, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function ExpenseScreen() {
+    const { user } = useAuthStore();
     const [showForm, setShowForm] = useState(false);
-    const [expense, setExpense] = useState<Expense | undefined>();
-    const [expenses, setExpenses] = useState<Expense[]>([
-        {
-            id: 1,
-            date: '2025-11-10',
-            category: 'Food',
-            notes: 'Grocery shopping',
-            amount: 45.50,
-        },
-        {
-            id: 2,
-            date: '2025-11-11',
-            category: 'Transport',
-            notes: 'Gas',
-            amount: 25.00,
-        },
-        {
-            id: 3,
-            date: '2025-11-12',
-            category: 'Entertainment',
-            notes: 'Movie and dinner',
-            amount: 60.00,
-        },
+    const [expense, setExpense] = useState<Transaction | undefined>();
 
-        {
-            id: 4,
-            date: '2025-11-10',
-            category: 'Food',
-            notes: 'Grocery shopping',
-            amount: 45.50,
-        },
-        {
-            id: 5,
-            date: '2025-11-11',
-            category: 'Transport',
-            notes: 'Gas',
-            amount: 25.00,
-        },
-        {
-            id: 6,
-            date: '2025-11-12',
-            category: 'Entertainment',
-            notes: 'Movie and dinner',
-            amount: 60.00,
-        },
-        {
-            id: 7,
-            date: '2025-11-10',
-            category: 'Food',
-            notes: 'Grocery shopping',
-            amount: 45.50,
-        },
-        {
-            id: 8,
-            date: '2025-11-11',
-            category: 'Transport',
-            notes: 'Gas',
-            amount: 25.00,
-        },
+    // Use cache key and enabled prop
+    const cacheKey = user?.id ? `transactions-${user.id}-debit` : undefined;
 
+    const { data: transactions, isLoading, refetch: refetchTransactions } = useGetData(
+        () => getTransactions(user?.id as string, 'debit'),
         {
-            id: 9,
-            date: '2025-11-10',
-            category: 'Food',
-            notes: 'Grocery shopping',
-            amount: 45.50,
-        },
-        {
-            id: 10,
-            date: '2025-11-11',
-            category: 'Transport',
-            notes: 'Gas',
-            amount: 25.00,
-        },
+            enabled: !!user?.id, // Only fetch when user is available
+            cacheKey: cacheKey, // Cache key for this query
+        }
+    );
 
-
-        {
-            id: 11,
-            date: '2025-11-10',
-            category: 'Food',
-            notes: 'Grocery shopping',
-            amount: 45.50,
-        },
-        {
-            id: 12,
-            date: '2025-11-11',
-            category: 'Transport',
-            notes: 'Gas',
-            amount: 25.00,
-        },
-
-        {
-            id: 13,
-            date: '2025-11-10',
-            category: 'Food',
-            notes: 'Grocery shopping',
-            amount: 45.50,
-        },
-        {
-            id: 14,
-            date: '2025-11-11',
-            category: 'Transport',
-            notes: 'Gas',
-            amount: 25.00,
-        },
-
-        {
-            id: 15,
-            date: '2025-11-10',
-            category: 'Food',
-            notes: 'Grocery shopping',
-            amount: 45.50,
-        },
-        {
-            id: 16,
-            date: '2025-11-11',
-            category: 'Transport',
-            notes: 'Gas',
-            amount: 25.00,
-        },
-    ]);
+    // Use transactions directly instead of separate state
+    const expenses = transactions as Expense[] | undefined;
 
     const onEditPress = (item: any) => {
         setExpense(item);
         setShowForm(true);
-    }
+    };
+
     const onDeletePress = (item: any) => {
         Alert.alert('Delete Expense', 'Are you sure you want to delete this expense?', [
             { text: 'Cancel', style: 'cancel' },
             {
-                text: 'Delete', onPress: () => {
-                    setExpenses(expenses.filter(expense => expense.id !== item.id));
+                text: 'Delete',
+                onPress: async () => {
+                    await deleteTransaction(item.id);
+                    // Invalidate cache and refetch
+                    if (cacheKey) {
+                        invalidateCache(cacheKey);
+                    }
+                    await refetchTransactions();
                 }
             }
         ]);
-    }
+    };
+
+    const onAddExpense = async (data: any) => {
+        try {
+            const payload = {
+                amount: data.amount,
+                category: data.category,
+                date: data.date,
+                notes: data.notes,
+                type: 'debit',
+                userId: user?.id as string,
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+            } as Transaction;
+
+            await createTransaction(payload);
+            // Invalidate cache and refetch
+            if (cacheKey) {
+                invalidateCache(cacheKey);
+            }
+            await refetchTransactions();
+            Alert.alert("Success", "Expense saved successfully");
+            setShowForm(false);
+            setExpense(undefined);
+        } catch (error) {
+            console.error("Add expense error:", error);
+        }
+    };
+    const onEditExpense = async (data: any) => {
+        try {
+            await updateTransaction(expense?.id as string, {
+                amount: data?.amount || expense?.amount,
+                category: data?.category || expense?.category,
+                date: data?.date || expense?.date,
+                notes: data?.notes || expense?.notes,
+                type: data?.type || expense?.type,
+                userId: data?.userId || expense?.userId,
+                createdAt: data?.createdAt || expense?.createdAt,
+                updatedAt: new Date(Date.now()).toISOString(),
+            } as Transaction);
+            if (cacheKey) {
+                invalidateCache(cacheKey);
+            }
+            await refetchTransactions();
+            Alert.alert("Success", "Expense updated successfully");
+            setShowForm(false);
+            setExpense(undefined);
+        } catch (error) {
+            console.error("Edit expense error:", error);
+        }
+    };
+
     return (
         <SafeAreaView edges={['top']} style={styles.container}>
             <View style={styles.header}>
@@ -155,23 +111,26 @@ export default function ExpenseScreen() {
                     <MaterialIcons name="add" size={24} color="white" />
                 </TouchableOpacity>
             </View>
-            <FlatList
-                data={expenses}
-                renderItem={({ item, index }: ListRenderItemInfo<Expense>) => {
-                    return (
-                        <ExpenseItemCard
-                            expense={item} key={index}
-                            onEdit={onEditPress}
-                            onDelete={onDeletePress}
-                        />
-                    )
-                }}
-                keyExtractor={item => item.id.toString()}
-                showsVerticalScrollIndicator={false}
-                style={styles.expenseList}
-                contentContainerStyle={styles.flatListContent}
-                ListEmptyComponent={<Text style={styles.emptyText}>No expenses found</Text>}
-            />
+            {isLoading ? <ActivityIndicator size="large" color="black" /> :
+                <FlatList
+                    data={expenses}
+                    renderItem={({ item, index }: ListRenderItemInfo<Expense>) => {
+                        return (
+                            <ExpenseItemCard
+                                expense={item} key={index}
+                                onEdit={onEditPress}
+                                onDelete={onDeletePress}
+                            />
+                        )
+                    }}
+                    keyExtractor={item => item.id as string}
+                    showsVerticalScrollIndicator={false}
+                    style={styles.expenseList}
+                    contentContainerStyle={styles.flatListContent}
+                    ListEmptyComponent={<View style={styles.emptyContainer}>
+                        <Text style={styles.emptyText}>No expenses found</Text>
+                    </View>}
+                />}
             <BottomSheetModal
                 visible={showForm}
                 title={expense ? "Edit Expense" : "Add Expense"}
@@ -179,11 +138,11 @@ export default function ExpenseScreen() {
                     setShowForm(false)
                     setExpense(undefined)
                 }}
-                height="70%"
+                height="80%"
             >
                 <ScrollView showsVerticalScrollIndicator={false}
                     contentContainerStyle={styles.sheetScrollViewContent}>
-                    <ExpenseForm expense={expense} />
+                    <ExpenseForm expense={expense} onSubmit={expense ? onEditExpense : onAddExpense} />
                 </ScrollView>
             </BottomSheetModal>
         </SafeAreaView>
@@ -200,6 +159,11 @@ const styles = StyleSheet.create({
     flatListContent: {
         // flex: 1,
         gap: 16,
+    },
+    emptyContainer: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
     },
     emptyText: {
         fontSize: 16,
@@ -237,5 +201,5 @@ const styles = StyleSheet.create({
     expenseListContainer: {
         backgroundColor: 'white',
         borderRadius: 16,
-    }, 
+    },
 });

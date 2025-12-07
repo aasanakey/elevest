@@ -44,6 +44,13 @@ export default function TabLayout() {
                     tabBarIcon: ({ color }) => <MaterialIcons size={28} name="trending-up" color={color} />,
                 }}
             />
+            <Tabs.Screen
+                name="account"
+                options={{
+                    title: 'Account',
+                    tabBarIcon: ({ color }) => <MaterialIcons size={28} name="person" color={color} />,
+                }}
+            />
         </Tabs>
     );
 }

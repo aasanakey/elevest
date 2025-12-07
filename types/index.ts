@@ -13,7 +13,7 @@ export type Budget = {
 };
 
 export type Expense = {
-    id: number;
+    id?: string;
     amount: number;
     category: string;
     date: string;
@@ -38,3 +38,16 @@ export type Expense = {
     currentValue: number;
     purchaseDate: string;
   }
+
+  export type Transaction = Expense & {
+    type: 'debit' | 'credit';
+    userId: string;
+    createdAt: string;
+    updatedAt: string;
+  };
+
+  export type Category = {
+    id: string;
+    name: string;
+    parentId: string | null;
+  };

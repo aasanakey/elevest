@@ -1,6 +1,7 @@
 import { Budget, Expense, Investment } from "@/types";
 import { formatMoney, formatPercentage } from "@/util";
 import { MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
+import { format } from "date-fns";
 import { useMemo } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { ProgressBar } from "./progress-bar";
@@ -97,11 +98,11 @@ export const ExpenseItemCard = ({ expense, onDelete, onEdit }: { expense: Expens
             <View style={expenseItemCardStyles.expenseItem}>
                 <View style={expenseItemCardStyles.itemInfo}>
                     <Text style={expenseItemCardStyles.itemCategoryText}>{expense.category}</Text>
-                    <Text style={expenseItemCardStyles.itemAmountText}>${expense.amount}</Text>
+                    <Text style={expenseItemCardStyles.itemAmountText}>{formatMoney(expense.amount, 'USD')}</Text>
                     <Text style={expenseItemCardStyles.itemDescriptionText}>{expense.notes}</Text>
                 </View>
                 <View style={expenseItemCardStyles.itemDateInfo}>
-                    <Text style={expenseItemCardStyles.itemDateText}>{expense.date}</Text>
+                    <Text style={expenseItemCardStyles.itemDateText}>{format(new Date(expense.date), 'MMM d, yyyy')}</Text>
                     <View style={expenseItemCardStyles.itemActions}>
                         <TouchableOpacity onPress={() => onEdit(expense)}>
                             <MaterialIcons name="edit" size={18} color="black" />

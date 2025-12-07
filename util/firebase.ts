@@ -1,10 +1,11 @@
-import auth from '@react-native-firebase/auth';
+import { getApp } from '@react-native-firebase/app';
+import { getAuth } from '@react-native-firebase/auth';
+import { getFirestore } from '@react-native-firebase/firestore';
 
-// Firebase is automatically initialized when the app starts
-// The configuration is handled by the GoogleService-Info.plist (iOS) 
-// and google-services.json (Android) files
+const app = getApp();
 
-export const firebaseAuth = auth();
+export const firebaseAuth = getAuth(app);
+export const firebaseFirestore = getFirestore(app);
 
 export default firebaseAuth;
 
